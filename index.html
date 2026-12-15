@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ผังสมาชิกเจ้าหน้าที่ ที่พักอาศัยในอาคารบ้านพักเจ้าหน้าที่</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=Mitr:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Sarabun',sans-serif;background:#eef1f5;color:#111;min-height:100vh}
+
+  /* Toolbar */
+  .toolbar{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;
+    padding:10px;background:#1f2937;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+  .toolbar button,.btn{font-family:'Sarabun';font-size:15px;font-weight:600;border:none;border-radius:8px;
+    padding:8px 14px;cursor:pointer;background:#fff;color:#1f2937;transition:.15s}
+  .toolbar button:hover,.btn:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.25)}
+  .btn-primary{background:#2563eb!important;color:#fff!important}
+  .btn-success{background:#16a34a!important;color:#fff!important}
+  .btn-orange{background:#ea580c!important;color:#fff!important}
+  .btn-danger{background:#dc2626!important;color:#fff!important}
+  .btn-gray{background:#e5e7eb!important}
+  .status{color:#fff;font-size:14px;display:flex;align-items:center;gap:6px;margin-left:8px}
+  .dot{width:11px;height:11px;border-radius:50%;background:#9ca3af}
+  .dot.on{background:#22c55e;box-shadow:0 0 6px #22c55e}
+  .dot.off{background:#ef4444}
+  .hint{width:100%;text-align:center;color:#cbd5e1;font-size:13px}
+
+  /* Capture area */
+  #capture{background:#fff;max-width:1400px;margin:20px auto;padding:24px;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+  .title-wrap{text-align:center;margin-bottom:24px}
+  #title{display:inline-block;font-family:'Mitr';font-size:clamp(20px,3vw,34px);font-weight:500;
+    background:#fdf16b;padding:8px 28px;border-radius:14px;outline:none;cursor:text}
+  #title:focus{box-shadow:0 0 0 3px #2563eb}
+
+  .board{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(230px,1fr));gap:20px;overflow-x:auto}
+  .floor{display:flex;flex-direction:column;gap:12px}
+  .floor-head{position:relative;text-align:center;font-family:'Mitr';font-size:24px;padding:10px;border-radius:10px}
+  .floor-tools{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:none;gap:4px}
+  .floor-head:hover .floor-tools{display:flex}
+  .floor-tools button{border:none;background:rgba(255,255,255,.85);border-radius:6px;width:30px;height:30px;cursor:pointer;font-size:15px}
+  .floor-body{border:2px solid #111;padding:10px 10px 12px;flex:1}
+  .stairs{text-align:center;font-size:18px;font-weight:600;margin-bottom:8px}
+  .rooms{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+
+  .room{background:#fff;border:1.5px solid #333;aspect-ratio:3/4;display:flex;flex-direction:column;
+    align-items:center;justify-content:space-between;padding:10px 6px;cursor:pointer;transition:.15s}
+  .room:hover{box-shadow:0 0 0 3px #2563eb}
+  .room.drag-over{box-shadow:0 0 0 4px #f59e0b;transform:scale(1.03)}
+  .capturing .room:hover{box-shadow:none}
+  .photo{width:72%;aspect-ratio:3/4;border-radius:4px;background:#e5e7eb center/cover no-repeat;
+    display:flex;align-items:center;justify-content:center;font-size:36px;color:#9ca3af}
+  .name{font-size:12.5px;font-weight:600;text-align:center;line-height:1.25;margin-top:4px;word-break:break-word}
+  .note{font-size:11px;color:#444;text-align:center;line-height:1.2;word-break:break-word}
+  .vacant{flex:1;display:flex;align-items:center;font-size:clamp(26px,2.6vw,38px)}
+  .roomno{font-size:clamp(18px,1.9vw,26px);font-weight:500}
+
+  /* Modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+  .modal-bg.show{display:flex}
+  .modal{background:#fff;border-radius:14px;width:100%;max-width:440px;padding:22px;max-height:95vh;overflow:auto}
+  .modal h2{font-family:'Mitr';font-weight:500;margin-bottom:14px}
+  .modal label{display:block;font-weight:600;margin:10px 0 4px}
+  .modal input[type=text],.modal textarea{width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-family:'Sarabun';font-size:15px}
+  .modal textarea{resize:vertical;min-height:60px}
+  .preview{display:flex;gap:12px;align-items:center;margin-top:6px}
+  .preview .photo{width:90px}
+  .modal-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+
+  /* Loading overlay */
+  #busy{position:fixed;inset:0;background:rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;
+    z-index:200;font-family:'Mitr';font-size:22px;flex-direction:column;gap:12px}
+  #busy.hide{display:none}
+  .spinner{width:44px;height:44px;border:5px solid #cbd5e1;border-top-color:#2563eb;border-radius:50%;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  @media print{ body *{visibility:hidden} } /* พิมพ์ผ่านปุ่ม "พิมพ์" เท่านั้น */
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button id="btnAddFloor">➕ เพิ่มชั้น</button>
+  <button id="btnJpeg" class="btn-success">🖼️ Export JPEG</button>
+  <button id="btnPrint" class="btn-orange">🖨️ พิมพ์</button>
+  <button id="btnBackup">💾 สำรองข้อมูล</button>
+  <button id="btnImport">📂 นำเข้าข้อมูล</button>
+  <input type="file" id="importFile" accept=".json" hidden>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">กำลังเชื่อมต่อ...</span></div>
+  <div class="hint">คลิกห้องเพื่อแก้ไข • ลากห้องไปวางทับอีกห้องเพื่อสลับผู้พัก • คลิกหัวข้อเพื่อแก้ไขข้อความ • ข้อมูลซิงก์ทุกเครื่องอัตโนมัติ</div>
+</div>
+
+<div id="capture">
+  <div class="title-wrap"><div id="title" contenteditable="true" spellcheck="false"></div></div>
+  <div class="board" id="board"></div>
+</div>
+
+<!-- Room modal -->
+<div class="modal-bg" id="roomModal">
+  <div class="modal">
+    <h2>แก้ไขห้องพัก</h2>
+    <label>เลขห้อง</label>
+    <input type="text" id="mNo">
+    <label>ชื่อ-สกุล (เว้นว่าง = ห้องว่าง)</label>
+    <input type="text" id="mName" placeholder="เช่น นายสมชาย ใจดี">
+    <label>ตำแหน่ง / ข้อความเพิ่มเติม</label>
+    <textarea id="mNote" placeholder="เช่น ตำแหน่ง, เบอร์โทร ฯลฯ"></textarea>
+    <label>รูปถ่าย</label>
+    <div class="preview">
+      <div id="mPreview"></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <button class="btn btn-gray" id="btnPickPhoto">เลือกรูป...</button>
+        <button class="btn btn-gray" id="btnDelPhoto">ลบรูป</button>
+      </div>
+      <input type="file" id="mFile" accept="image/*" hidden>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="btnVacant">ตั้งเป็นห้องว่าง</button>
+      <button class="btn btn-gray" data-close="roomModal">ยกเลิก</button>
+      <button class="btn btn-primary" id="btnSaveRoom">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Floor modal -->
+<div class="modal-bg" id="floorModal">
+  <div class="modal">
+    <h2>แก้ไขชั้น</h2>
+    <label>ชื่อชั้น</label>
+    <input type="text" id="fName">
+    <label>ข้อความใต้หัวชั้น</label>
+    <input type="text" id="fStairs">
+    <label>สีของชั้น</label>
+    <input type="color" id="fColor" style="width:80px;height:40px;border:none;cursor:pointer">
+    <div class="modal-actions">
+      <button class="btn btn-gray" data-close="floorModal">ยกเลิก</button>
+      <button class="btn btn-primary" id="btnSaveFloor">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<div id="busy"><div class="spinner"></div><div id="busyText">กำลังโหลดข้อมูล...</div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue, set, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* ===== Firebase ===== */
+const app = initializeApp({
+  databaseURL: "https://skmranong-6e1c7-default-rtdb.asia-southeast1.firebasedatabase.app"
+});
+const db = getDatabase(app);
+const PATH = "staffPlan";
+const dbRef = (p = "") => ref(db, p ? `${PATH}/${p}` : PATH);
+
+/* ===== Helpers ===== */
+const $ = id => document.getElementById(id);
+const PALETTE = ['#b4b8fc','#fbb3fb','#fcd3ad','#e0fba8','#a8e6fb','#fbe3a8','#c9f2d6','#f9c0c0'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function makeFloor(i, prefix = '989/'){
+  return {
+    name:`ชั้นที่ ${i}`, stairs:'บันไดขึ้น-ลง', color:PALETTE[(i-1) % PALETTE.length],
+    // ลำดับ: [บนซ้าย, บนขวา, ล่างซ้าย, ล่างขวา]
+    rooms:[4*i, 4*i-2, 4*i+1, 4*i-1].map(n => ({no:prefix+n, name:'', note:'', photo:''}))
+  };
+}
+function defaultData(){
+  const d = {title:'ผังสมาชิกเจ้าหน้าที่ ที่พักอาศัยในอาคารบ้านพักเจ้าหน้าที่', floors:[1,2,3,4].map(i => makeFloor(i))};
+  d.floors[0].rooms[3].name = 'นายฉลองรัฐ รัตนภา';
+  d.floors[1].rooms[0].name = 'นางสาวเพชรแก้ว ทองใบ';
+  d.floors[1].rooms[1].name = 'นายธีรวุฒิ ศรีบุตร';
+  d.floors[1].rooms[2].name = 'นางสาวดาราวดี สมมาตย์';
+  d.floors[2].rooms[2].name = 'นางสาวณัชรีย์ นารีนนท์';
+  d.floors[2].rooms[3].name = 'นางสาวมัณฑิกา จิตมุสิก';
+  d.floors[3].rooms[0].name = 'นายอนุรักษ์ อุปฐาก';
+  d.floors[3].rooms[1].name = 'นายพีรพัฒน์ สังข์ปานนนท์';
+  return d;
+}
+// Firebase อาจคืนค่า array เป็น object และตัดค่าว่างทิ้ง จึงต้องจัดรูปให้ครบเสมอ
+function normalize(v){
+  const toArr = x => Array.isArray(x) ? x : Object.values(x || {});
+  return {
+    title: v?.title || 'ผังสมาชิกเจ้าหน้าที่',
+    floors: toArr(v?.floors).filter(Boolean).map((f, i) => ({
+      name: f.name || `ชั้นที่ ${i+1}`, stairs: f.stairs ?? '', color: f.color || PALETTE[i % PALETTE.length],
+      rooms: toArr(f.rooms).map(r => ({no:r?.no||'', name:r?.name||'', note:r?.note||'', photo:r?.photo||''}))
+    }))
+  };
+}
+function busy(show, text = ''){ $('busy').classList.toggle('hide', !show); $('busyText').textContent = text; }
+function dbError(err){
+  console.error(err); busy(false);
+  alert('เชื่อมต่อฐานข้อมูลไม่ได้: ' + err.message + '\n\nกรุณาตรวจสอบ Rules ใน Firebase Console ว่าอนุญาตให้อ่าน/เขียน path "staffPlan"');
+}
+
+/* ===== State & realtime sync ===== */
+let data = null, cur = null, curFloor = null, tempPhoto = '', dragSrc = null;
+
+onValue(dbRef(), snap => {
+  if(!snap.exists()){ set(dbRef(), defaultData()).catch(dbError); return; }
+  data = normalize(snap.val());
+  render(); busy(false);
+}, dbError);
+
+onValue(ref(db, '.info/connected'), s => {
+  const on = s.val() === true;
+  $('dot').className = 'dot ' + (on ? 'on' : 'off');
+  $('statusText').textContent = on ? 'เชื่อมต่อแล้ว' : 'ออฟไลน์';
+});
+
+/* ===== Render ===== */
+function render(){
+  if(!data) return;
+  const t = $('title');
+  if(document.activeElement !== t) t.textContent = data.title;
+  const board = $('board');
+  board.style.setProperty('--cols', data.floors.length);
+  board.innerHTML = '';
+
+  data.floors.forEach((fl, fi) => {
+    const col = document.createElement('div');
+    col.className = 'floor';
+    col.innerHTML = `
+      <div class="floor-head" style="background:${esc(fl.color)}">
+        ${esc(fl.name)}
+        <div class="floor-tools" data-html2canvas-ignore>
+          <button title="แก้ไขชั้น" data-act="edit">✎</button>
+          <button title="ลบชั้น" data-act="del">✕</button>
+        </div>
+      </div>
+      <div class="floor-body" style="background:${esc(fl.color)}">
+        <div class="stairs">${esc(fl.stairs)}</div>
+        <div class="rooms"></div>
+      </div>`;
+    col.querySelector('[data-act=edit]').onclick = () => openFloor(fi);
+    col.querySelector('[data-act=del]').onclick = () => deleteFloor(fi);
+
+    const roomsEl = col.querySelector('.rooms');
+    fl.rooms.forEach((r, ri) => {
+      const el = document.createElement('div');
+      el.className = 'room';
+      el.draggable = true;
+      const occupied = r.name.trim() || r.photo;
+      el.innerHTML = occupied
+        ? `<div class="photo" ${r.photo ? `style="background-image:url('${r.photo}')"` : ''}>${r.photo ? '' : '👤'}</div>
+           <div class="name">${esc(r.name)}</div>
+           ${r.note ? `<div class="note">${esc(r.note).replace(/\n/g,'<br>')}</div>` : ''}
+           <div class="roomno">${esc(r.no)}</div>`
+        : `<div class="vacant">ว่าง</div><div class="roomno">${esc(r.no)}</div>`;
+      el.onclick = () => openRoom(fi, ri);
+      el.ondragstart = e => { dragSrc = {fi, ri}; e.dataTransfer.effectAllowed = 'move'; };
+      el.ondragover = e => { e.preventDefault(); el.classList.add('drag-over'); };
+      el.ondragleave = () => el.classList.remove('drag-over');
+      el.ondrop = e => {
+        e.preventDefault(); el.classList.remove('drag-over');
+        if(!dragSrc || (dragSrc.fi === fi && dragSrc.ri === ri)) return;
+        const A = data.floors[dragSrc.fi].rooms[dragSrc.ri], B = r;
+        const pa = `floors/${dragSrc.fi}/rooms/${dragSrc.ri}`, pb = `floors/${fi}/rooms/${ri}`;
+        update(dbRef(), {
+          [pa]: {...A, name:B.name, note:B.note, photo:B.photo},
+          [pb]: {...B, name:A.name, note:A.note, photo:A.photo}
+        }).catch(dbError);
+        dragSrc = null;
+      };
+      roomsEl.appendChild(el);
+    });
+    board.appendChild(col);
+  });
+}
+
+/* ===== Title ===== */
+$('title').addEventListener('blur', e => {
+  const v = e.target.textContent.trim() || 'ผังสมาชิกเจ้าหน้าที่';
+  if(v !== data.title) set(dbRef('title'), v).catch(dbError);
+});
+$('title').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); e.target.blur(); } });
+
+/* ===== Room modal ===== */
+function openRoom(fi, ri){
+  cur = {fi, ri};
+  const r = data.floors[fi].rooms[ri];
+  $('mNo').value = r.no; $('mName').value = r.name; $('mNote').value = r.note; tempPhoto = r.photo;
+  showPreview();
+  $('roomModal').classList.add('show');
+  setTimeout(() => $('mName').focus(), 50);
+}
+function showPreview(){
+  $('mPreview').innerHTML = tempPhoto
+    ? `<div class="photo" style="background-image:url('${tempPhoto}')"></div>`
+    : `<div class="photo">👤</div>`;
+}
+$('btnPickPhoto').onclick = () => $('mFile').click();
+$('btnDelPhoto').onclick = () => { tempPhoto = ''; showPreview(); };
+$('mFile').onchange = e => {
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      // ย่อรูปเหลือไม่เกิน 320px เพื่อไม่ให้ฐานข้อมูลใหญ่เกินไป
+      const max = 320, s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      tempPhoto = c.toDataURL('image/jpeg', 0.82);
+      showPreview();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+};
+$('btnSaveRoom').onclick = () => {
+  const old = data.floors[cur.fi].rooms[cur.ri];
+  const r = {no:$('mNo').value.trim() || old.no, name:$('mName').value.trim(), note:$('mNote').value.trim(), photo:tempPhoto};
+  set(dbRef(`floors/${cur.fi}/rooms/${cur.ri}`), r).catch(dbError);
+  closeModal('roomModal');
+};
+$('btnVacant').onclick = () => {
+  if(!confirm('ต้องการตั้งห้องนี้เป็น "ว่าง" ใช่หรือไม่?')) return;
+  const r = data.floors[cur.fi].rooms[cur.ri];
+  set(dbRef(`floors/${cur.fi}/rooms/${cur.ri}`), {no:r.no, name:'', note:'', photo:''}).catch(dbError);
+  closeModal('roomModal');
+};
+
+/* ===== Floor ===== */
+function openFloor(fi){
+  curFloor = fi;
+  const f = data.floors[fi];
+  $('fName').value = f.name; $('fStairs').value = f.stairs; $('fColor').value = f.color;
+  $('floorModal').classList.add('show');
+}
+$('btnSaveFloor').onclick = () => {
+  const f = data.floors[curFloor];
+  update(dbRef(`floors/${curFloor}`), {
+    name:$('fName').value.trim() || f.name, stairs:$('fStairs').value.trim(), color:$('fColor').value
+  }).catch(dbError);
+  closeModal('floorModal');
+};
+$('btnAddFloor').onclick = () => {
+  const i = data.floors.length + 1;
+  const first = data.floors[0]?.rooms[0]?.no || '989/';
+  const prefix = first.includes('/') ? first.slice(0, first.lastIndexOf('/') + 1) : '';
+  set(dbRef('floors'), [...data.floors, makeFloor(i, prefix)]).catch(dbError);
+};
+function deleteFloor(fi){
+  if(!confirm(`ต้องการลบ "${data.floors[fi].name}" และข้อมูลทั้งหมดในชั้นนี้ใช่หรือไม่?`)) return;
+  set(dbRef('floors'), data.floors.filter((_, i) => i !== fi)).catch(dbError);
+}
+
+/* ===== Modal common ===== */
+function closeModal(id){ $(id).classList.remove('show'); }
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeModal(b.dataset.close));
+document.querySelectorAll('.modal-bg').forEach(m => m.addEventListener('click', e => { if(e.target === m) m.classList.remove('show'); }));
+document.addEventListener('keydown', e => { if(e.key === 'Escape') document.querySelectorAll('.modal-bg').forEach(m => m.classList.remove('show')); });
+
+/* ===== Capture (ใช้ร่วมกันทั้ง JPEG และพิมพ์) ===== */
+async function captureCanvas(){
+  await document.fonts.ready;
+  const el = $('capture');
+  el.classList.add('capturing');
+  try{
+    return await html2canvas(el, {
+      scale: 2, backgroundColor: '#ffffff', useCORS: true,
+      windowWidth: Math.max(1400, el.scrollWidth + 60)
+    });
+  } finally { el.classList.remove('capturing'); }
+}
+
+/* ===== Export JPEG ===== */
+$('btnJpeg').onclick = async () => {
+  try{
+    busy(true, 'กำลังสร้างไฟล์ JPEG...');
+    const canvas = await captureCanvas();
+    const a = document.createElement('a');
+    a.download = `ผังเจ้าหน้าที่_${new Date().toISOString().slice(0,10)}.jpg`;
+    a.href = canvas.toDataURL('image/jpeg', 0.95);
+    a.click();
+  }catch(err){ alert('สร้างรูปไม่สำเร็จ: ' + err.message); }
+  finally{ busy(false); }
+};
+
+/* ===== Print (A4 แนวนอน พอดี 1 หน้า) ===== */
+$('btnPrint').onclick = async () => {
+  try{
+    busy(true, 'กำลังเตรียมพิมพ์...');
+    const url = (await captureCanvas()).toDataURL('image/jpeg', 0.95);
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`<!DOCTYPE html><html><head><title>ผังเจ้าหน้าที่</title><style>
+      @page{size:A4 landscape;margin:8mm}
+      html,body{margin:0;padding:0}
+      body{display:flex;align-items:center;justify-content:center;height:calc(100vh - 2px)}
+      img{max-width:100%;max-height:100%;object-fit:contain}
+    </style></head><body><img src="${url}"></body></html>`);
+    doc.close();
+    const img = doc.querySelector('img');
+    const go = () => {
+      busy(false);
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+      setTimeout(() => iframe.remove(), 1500);
+    };
+    img.complete ? go() : (img.onload = go);
+  }catch(err){ busy(false); alert('เตรียมพิมพ์ไม่สำเร็จ: ' + err.message); }
+};
+
+/* ===== Backup / Import ===== */
+$('btnBackup').onclick = () => {
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ผังเจ้าหน้าที่_backup_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+};
+$('btnImport').onclick = () => $('importFile').click();
+$('importFile').onchange = e => {
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try{
+      const d = normalize(JSON.parse(ev.target.result));
+      if(!d.floors.length) throw new Error();
+      if(!confirm('ข้อมูลบนฐานข้อมูลจะถูกแทนที่ทั้งหมด (ทุกเครื่องจะเห็นข้อมูลใหม่) ยืนยันหรือไม่?')) return;
+      set(dbRef(), d).then(() => alert('นำเข้าข้อมูลเรียบร้อย')).catch(dbError);
+    }catch{ alert('ไฟล์ไม่ถูกต้อง'); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+};
+</script>
+</body>
+</html>
